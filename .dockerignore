@@ -1,0 +1,8 @@
+target/
+.git/
+.env
+.idea/
+*.md
+index.html
+script.js
+style.css

@@ -1,0 +1,20 @@
+.auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.auth-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: clamp(20px, 5vw, 32px); }
+.auth-card h1 { margin: 0 0 4px; font-size: 1.5rem; }
+.auth-card .sub { margin: 0 0 20px; color: var(--muted); }
+.auth-form { display: grid; gap: 14px; }
+.auth-form .btn { width: 100%; }
+.form-alert { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 10px 14px; font-size: .92rem; }
+.form-alert.ok { background: var(--success-bg); color: var(--success); }
+.auth-links { margin-top: 18px; text-align: center; color: var(--muted); font-size: .95rem; }
+.auth-links a { color: var(--primary); font-weight: 600; }
+.auth-top { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+.tenant-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; }
+.tenant-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface-2); }
+.tenant-item .name { font-weight: 600; overflow-wrap: anywhere; }
+.tenant-item .meta { color: var(--muted); font-size: .82rem; }
+.tenant-item .badge { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--danger-bg); color: var(--danger); margin-left: 6px; }
+.divider { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
