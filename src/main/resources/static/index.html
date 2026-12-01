@@ -10,28 +10,50 @@
 </head>
 <body data-page="dashboard">
   <header class="app-header">
-    <h1 class="brand">Expense Tracker</h1>
+    <div class="header-title-row">
+      <h1 class="brand">Expense Tracker</h1>
+      <button type="button" class="btn btn-icon btn-ghost" id="headerMenuToggle" aria-label="More options"
+        aria-expanded="false" aria-controls="headerMenu" title="More options">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="5" r="1" />
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="12" cy="19" r="1" />
+        </svg>
+      </button>
+    </div>
     <div class="header-meta">
       <span class="tenant-chip" id="tenantName" title="Signed in as">…</span>
       <span id="todayLabel"></span>
     </div>
-    <div class="header-actions">
-      <a class="btn btn-icon btn-ghost" href="trash.html" aria-label="Trash" title="Trash">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+    <div class="header-menu" id="headerMenu" aria-label="Quick actions" hidden>
+      <a class="header-menu-item" href="trash.html" aria-label="Trash">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+        </svg>
+        <span>Trash</span>
       </a>
-      <button type="button" class="btn btn-icon btn-ghost" id="themeToggle" aria-label="Toggle dark or light theme" title="Toggle theme">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>
+      <button type="button" class="header-menu-item" id="themeToggle" aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3a9 9 0 0 1 0 18z" class="fill" />
+        </svg>
+        <span>Toggle theme</span>
       </button>
-      <button type="button" class="btn btn-icon" id="logoutBtn" aria-label="Logout" title="Logout">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      <button type="button" class="header-menu-item" id="logoutBtn" aria-label="Logout">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+        </svg>
+        <span>Logout</span>
       </button>
     </div>
   </header>
 
   <main class="container">
     <section class="summary" aria-label="Monthly summary">
-      <div class="stat"><div class="stat-label">Month</div><div class="stat-value" id="sumMonth">–</div></div>
-      <div class="stat"><div class="stat-label">Total expenses</div><div class="stat-value" id="sumTotal">–</div></div>
+      <div class="stat">
+        <div class="stat-label">Total expenses of <span id="sumMonth">–</span></div>
+        <div class="stat-value" id="sumTotal">–</div>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="addTitle">
@@ -61,7 +83,22 @@
             <label for="monthPicker">Month</label>
             <input class="input" id="monthPicker" type="month">
           </div>
-          <button type="button" class="btn btn-danger" id="clearAllBtn" hidden>Clear All Expenses</button>
+          <div class="history-actions">
+            <button type="button" class="btn btn-icon btn-ghost" id="exportPdfBtn"
+              aria-label="Print or save selected month's expenses as PDF"
+              title="Print or save selected month's expenses as PDF"
+              disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              </svg>
+            </button>
+            <button type="button" class="btn btn-danger btn-icon" id="clearAllBtn" aria-label="Clear all expenses"
+              title="Clear all expenses" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
       <div class="loader" id="loader" hidden role="progressbar" aria-label="Loading"></div>
@@ -72,6 +109,22 @@
       <div class="empty" id="emptyState" hidden><strong>No expenses for this month</strong>Add an expense above to get started.</div>
     </section>
   </main>
+
+  <section class="print-report" id="pdfReport" aria-hidden="true">
+    <h1 id="pdfUserName"></h1>
+    <p id="pdfTotal"></p>
+    <h2>Expense history</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>Date</th>
+          <th class="amount">Amount</th>
+        </tr>
+      </thead>
+      <tbody id="pdfExpenseBody"></tbody>
+    </table>
+  </section>
 
   <dialog id="confirmDialog" aria-labelledby="confirmTitle">
     <h3 id="confirmTitle">Are you sure?</h3>
