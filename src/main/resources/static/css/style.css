@@ -19,19 +19,28 @@ button, input { font: inherit; color: inherit; }
 
 .app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px clamp(16px, 4vw, 40px);
   background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.header-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .brand { font-size: 1.25rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
 .header-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--muted); font-size: .92rem; }
 .tenant-chip { background: var(--surface-2); border: 1px solid var(--border); padding: 4px 12px; border-radius: 999px; color: var(--text); font-weight: 600; }
+.header-menu { position: absolute; top: 66px; right: clamp(16px, 4vw, 40px); z-index: 10; min-width: 190px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.header-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0;
+  border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.header-menu-item:hover, .header-menu-item:focus-visible { background: var(--surface-2); }
+.header-menu-item svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.header-menu-item svg .fill { fill: currentColor; }
 .header-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 
 .container { max-width: 1040px; margin: 0 auto; padding: clamp(16px, 3vw, 32px) clamp(16px, 4vw, 40px) 64px; display: grid; gap: 24px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(16px, 3vw, 24px); }
 .card h2 { margin: 0 0 16px; font-size: 1.1rem; }
 
-.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.summary { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
 .stat-label { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
-.stat-value { font-size: clamp(1.4rem, 3.2vw, 2rem); font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-value { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; font-weight: 600; text-decoration: none; color: var(--text); }
@@ -56,6 +65,7 @@ button, input { font: inherit; color: inherit; }
 .history-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; margin-bottom: 12px; }
 .history-head h2 { margin: 0; }
 .history-tools { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.history-actions { display: flex; align-items: center; gap: 8px; }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
@@ -66,6 +76,7 @@ td.desc { overflow-wrap: anywhere; }
 
 .empty { text-align: center; color: var(--muted); padding: 40px 12px; }
 .empty strong { display: block; color: var(--text); font-size: 1.05rem; margin-bottom: 4px; }
+.print-report { display: none; }
 
 .loader { height: 3px; background: linear-gradient(90deg, transparent, var(--primary), transparent); background-size: 50% 100%;
   background-repeat: no-repeat; animation: slide 1s linear infinite; border-radius: 3px; margin-bottom: 8px; }
@@ -97,24 +108,51 @@ dialog p { margin: 0 0 20px; color: var(--muted); }
   .form-row { grid-template-columns: 1fr; }
   .header-actions { margin-left: 0; width: 100%; }
   .header-actions .btn { flex: 1; }
-  .history-tools, .history-tools .field, .history-tools .btn { width: 100%; }
+  .history-tools { width: 100%; flex-wrap: nowrap; }
+  .history-tools .field { flex: 1 1 auto; min-width: 0; width: auto; }
+  .history-tools .field .input { min-width: 0; }
+  .history-tools .history-actions { flex: 0 0 auto; width: auto; justify-content: flex-end; }
+  .history-tools .history-actions .btn { flex: 0 0 44px; width: 44px; }
   .btn { min-height: 48px; }
   table, thead, tbody, tr, td { display: block; width: 100%; }
   thead { position: absolute; left: -9999px; }
-  tr { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: var(--surface-2); }
-  td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: 12px; text-align: right !important; width: 100%; }
-  td::before { content: attr(data-label); color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; text-align: left; flex: none; padding-top: 2px; }
-  td.actions { width: 100%; padding-top: 10px; }
-  td.actions .btn { width: 100%; }
+  tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "description amount" "date actions";
+    align-items: center; gap: 8px 12px; border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    margin-bottom: 12px; background: var(--surface-2); }
+  td { display: block; min-width: 0; width: auto; border: 0; padding: 0; text-align: left !important; }
+  td::before { content: none; }
+  td.desc { grid-area: description; font-weight: 600; overflow-wrap: anywhere; }
+  td.date { grid-area: date; color: var(--muted); font-size: .8rem; }
+  td.amount { grid-area: amount; text-align: right !important; white-space: nowrap; }
+  td.actions { grid-area: actions; display: flex; justify-content: flex-end; width: auto; padding: 0; }
+  td.actions .btn { width: 44px; min-height: 44px; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .loader, .spinner { animation: none; } .toast { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@page { size: A4; margin: 18mm; }
+@media print {
+  body { margin: 0; background: #fff; color: #111; font: 11pt/1.4 Arial, sans-serif; }
+  body > :not(#pdfReport) { display: none !important; }
+  #pdfReport { display: block !important; width: 100%; color: #111; }
+  #pdfReport h1 { margin: 0 0 14pt; font-size: 18pt; }
+  #pdfTotal { margin: 0 0 14pt; font-size: 14pt; font-weight: 700; }
+  #pdfReport h2 { margin: 0 0 8pt; font-size: 12pt; }
+  #pdfReport table { display: table !important; width: 100%; border-collapse: collapse; }
+  #pdfReport thead { display: table-header-group !important; position: static; left: auto; }
+  #pdfReport tbody { display: table-row-group !important; }
+  #pdfReport tr { display: table-row !important; break-inside: avoid; }
+  #pdfReport th, #pdfReport td { display: table-cell !important; padding: 8pt; border-bottom: 1px solid #bbb; }
+  #pdfReport th { background: #eee; color: #111; text-align: left; }
+  #pdfReport td::before { content: none !important; }
+  #pdfReport .amount { text-align: right; white-space: nowrap; }
+}
 
 /* icon buttons, chips, trash */
 .btn-icon { width: 44px; min-height: 44px; padding: 0; }
 .btn-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn-icon svg .fill { fill: currentColor; }
-.summary { grid-template-columns: repeat(2, 1fr); }
+.summary { grid-template-columns: 1fr; }
 .chip { display: inline-block; font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
 .chip-warn { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
 .trash-month { margin: 0 0 12px; font-size: 1.05rem; }
