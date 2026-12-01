@@ -6,14 +6,19 @@
   const $ = (id) => document.getElementById(id);
 
   const els = {
-    tenantName: $('tenantName'), today: $('todayLabel'), sumMonth: $('sumMonth'), sumTotal: $('sumTotal'),
+    tenantName: $('tenantName'), today: $('todayLabel'), menu: $('headerMenu'), menuToggle: $('headerMenuToggle'),
+    sumMonth: $('sumMonth'), sumTotal: $('sumTotal'),
     form: $('expenseForm'), addBtn: $('addBtn'), month: $('monthPicker'), body: $('expenseBody'), table: $('expenseTable'),
+    exportPdf: $('exportPdfBtn'),
+    pdfReport: $('pdfReport'), pdfUserName: $('pdfUserName'), pdfTotal: $('pdfTotal'), pdfBody: $('pdfExpenseBody'),
     empty: $('emptyState'), loader: $('loader'), clearAll: $('clearAllBtn'), logout: $('logoutBtn'),
     dialog: $('confirmDialog'), confirmTitle: $('confirmTitle'), confirmText: $('confirmText'), confirmOk: $('confirmOk'), confirmCancel: $('confirmCancel')
   };
 
   let isAdmin = false;
   let loadSeq = 0;
+  let currentExpenses = [];
+  let currentSummary = null;
 
   function currentMonthValue() {
     const d = new Date();
@@ -65,15 +70,22 @@
         return td;
       };
       tr.appendChild(cell('desc', 'Description', e.description));
-      tr.appendChild(cell('', 'Date', dateLabel(e.expenseDate)));
+      tr.appendChild(cell('date', 'Date', dateLabel(e.expenseDate)));
       tr.appendChild(cell('amount', 'Amount', rupee.format(e.amount)));
       const actions = document.createElement('td');
       actions.className = 'actions';
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'btn btn-danger btn-sm';
-      del.textContent = 'Delete';
+      del.className = 'btn btn-danger btn-icon';
       del.setAttribute('aria-label', 'Delete expense ' + e.description);
+      del.title = 'Delete expense';
+      const deleteIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      deleteIcon.setAttribute('viewBox', '0 0 24 24');
+      deleteIcon.setAttribute('aria-hidden', 'true');
+      const deletePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      deletePath.setAttribute('d', 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6');
+      deleteIcon.appendChild(deletePath);
+      del.appendChild(deleteIcon);
       del.addEventListener('click', () => deleteExpense(e));
       actions.appendChild(del);
       tr.appendChild(actions);
@@ -85,6 +97,7 @@
     const month = els.month.value || currentMonthValue();
     const seq = ++loadSeq;
     setLoading(true);
+    els.exportPdf.disabled = true;
     try {
       const q = '?month=' + encodeURIComponent(month);
       const [list, summary] = await Promise.all([
@@ -92,9 +105,12 @@
         Api.get('/api/expenses/summary' + q, { tenant: true })
       ]);
       if (seq !== loadSeq) return; // a newer request superseded this one
+      currentExpenses = list.data;
+      currentSummary = summary.data;
       render(list.data);
       els.sumMonth.textContent = monthLabel(summary.data.month);
       els.sumTotal.textContent = rupee.format(summary.data.totalAmount);
+      els.exportPdf.disabled = false;
     } catch (e) {
       handleError(e);
     } finally {
@@ -130,6 +146,58 @@
       Toast.success(res.data.trashedCount + ' expense(s) moved to Trash');
       await load();
     } catch (err) { handleError(err); }
+  }
+
+  function exportPdf() {
+    if (!currentSummary) {
+      Toast.error('Expense data is not ready to export. Please try again.');
+      return;
+    }
+    const userName = els.tenantName.textContent.trim();
+    if (!userName || userName === '…') {
+      Toast.error('User details are not ready to export. Please try again.');
+      return;
+    }
+
+    els.pdfUserName.textContent = userName;
+    els.pdfTotal.textContent = 'Total expenses of ' + monthLabel(currentSummary.month) + ' : '
+      + rupee.format(currentSummary.totalAmount);
+    els.pdfBody.replaceChildren();
+    currentExpenses.forEach((expense) => {
+      const row = document.createElement('tr');
+      [expense.description, dateLabel(expense.expenseDate), rupee.format(expense.amount)].forEach((value, index) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        if (index === 2) cell.className = 'amount';
+        row.appendChild(cell);
+      });
+      els.pdfBody.appendChild(row);
+    });
+    if (currentExpenses.length === 0) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 3;
+      cell.textContent = 'No expenses for this month';
+      row.appendChild(cell);
+      els.pdfBody.appendChild(row);
+    }
+
+    const previousTitle = document.title;
+    document.title = 'expenses-' + currentSummary.month;
+    els.pdfReport.setAttribute('aria-hidden', 'false');
+    window.addEventListener('afterprint', () => {
+      els.pdfReport.setAttribute('aria-hidden', 'true');
+      document.title = previousTitle;
+    }, { once: true });
+
+    try {
+      window.print();
+    } catch (err) {
+      els.pdfReport.setAttribute('aria-hidden', 'true');
+      document.title = previousTitle;
+      console.error('PDF print failed:', err);
+      Toast.error('Could not open the print dialog. Please try again.');
+    }
   }
 
   function clearFieldErrors() {
@@ -172,7 +240,25 @@
     if (!els.month.value) els.month.value = currentMonthValue();
     load();
   });
+  function setMenuOpen(open) {
+    els.menu.hidden = !open;
+    els.menuToggle.setAttribute('aria-expanded', String(open));
+  }
+  els.menuToggle.addEventListener('click', () => setMenuOpen(els.menu.hidden));
+  els.menu.addEventListener('click', () => setMenuOpen(false));
+  document.addEventListener('click', (ev) => {
+    if (!els.menu.hidden && !els.menu.contains(ev.target) && !els.menuToggle.contains(ev.target)) {
+      setMenuOpen(false);
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !els.menu.hidden) {
+      setMenuOpen(false);
+      els.menuToggle.focus();
+    }
+  });
   els.clearAll.addEventListener('click', clearAll);
+  els.exportPdf.addEventListener('click', exportPdf);
   $('themeToggle').addEventListener('click', Theme.toggle);
   els.logout.addEventListener('click', async () => {
     TenantStore.clear();
