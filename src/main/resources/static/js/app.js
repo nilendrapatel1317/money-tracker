@@ -11,6 +11,7 @@
     form: $('expenseForm'), addBtn: $('addBtn'), month: $('monthPicker'), body: $('expenseBody'), table: $('expenseTable'),
     exportPdf: $('exportPdfBtn'),
     pdfReport: $('pdfReport'), pdfUserName: $('pdfUserName'), pdfTotal: $('pdfTotal'), pdfBody: $('pdfExpenseBody'),
+    pdfTableTotal: $('pdfTableTotal'),
     empty: $('emptyState'), loader: $('loader'), clearAll: $('clearAllBtn'), logout: $('logoutBtn'),
     dialog: $('confirmDialog'), confirmTitle: $('confirmTitle'), confirmText: $('confirmText'), confirmOk: $('confirmOk'), confirmCancel: $('confirmCancel')
   };
@@ -162,6 +163,7 @@
     els.pdfUserName.textContent = userName;
     els.pdfTotal.textContent = 'Total expenses of ' + monthLabel(currentSummary.month) + ' : '
       + rupee.format(currentSummary.totalAmount);
+    els.pdfTableTotal.textContent = rupee.format(currentSummary.totalAmount);
     els.pdfBody.replaceChildren();
     currentExpenses.forEach((expense) => {
       const row = document.createElement('tr');
@@ -176,7 +178,7 @@
     if (currentExpenses.length === 0) {
       const row = document.createElement('tr');
       const cell = document.createElement('td');
-      cell.colSpan = 3;
+      cell.colSpan = 2;
       cell.textContent = 'No expenses for this month';
       row.appendChild(cell);
       els.pdfBody.appendChild(row);
