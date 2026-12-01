@@ -136,14 +136,17 @@ dialog p { margin: 0 0 20px; color: var(--muted); }
   body > :not(#pdfReport) { display: none !important; }
   #pdfReport { display: block !important; width: 100%; color: #111; }
   #pdfReport h1 { margin: 0 0 14pt; font-size: 18pt; }
-  #pdfTotal { margin: 0 0 14pt; font-size: 14pt; font-weight: 700; }
+  #pdfTotal { margin: 0 0 14pt; font-size: 14pt; font-weight: 700; text-align: center; }
   #pdfReport h2 { margin: 0 0 8pt; font-size: 12pt; }
   #pdfReport table { display: table !important; width: 100%; border-collapse: collapse; }
   #pdfReport thead { display: table-header-group !important; position: static; left: auto; }
+  #pdfReport thead th:nth-child(2), #pdfReport tbody td:nth-child(2) { display: none !important; }
   #pdfReport tbody { display: table-row-group !important; }
+  #pdfReport tfoot { display: table-row-group !important; }
   #pdfReport tr { display: table-row !important; break-inside: avoid; }
   #pdfReport th, #pdfReport td { display: table-cell !important; padding: 8pt; border-bottom: 1px solid #bbb; }
   #pdfReport th { background: #eee; color: #111; text-align: left; }
+  #pdfReport tfoot th { border-top: 2px solid #444; }
   #pdfReport td::before { content: none !important; }
   #pdfReport .amount { text-align: right; white-space: nowrap; }
 }
