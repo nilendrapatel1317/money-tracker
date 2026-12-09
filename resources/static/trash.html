@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trash · Expense Tracker</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/api.js"></script>
+</head>
+<body data-page="trash">
+  <header class="app-header">
+    <h1 class="brand" id="trashTitle">Trash</h1>
+    <div class="header-meta"><span>Items are deleted for good after 30 days.</span></div>
+    <div class="header-actions">
+      <a class="btn btn-icon btn-ghost" id="backToExpenses" href="index.html" aria-label="Back to expenses" title="Back to expenses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </a>
+      <button type="button" class="btn btn-icon btn-ghost" id="themeToggle" aria-label="Toggle dark or light theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>
+      </button>
+      <button type="button" class="btn btn-icon" id="logoutBtn" aria-label="Logout" title="Logout">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="loader" id="loader" hidden role="progressbar" aria-label="Loading"></div>
+    <div id="trashGroups"></div>
+    <div class="empty card" id="emptyState" hidden><strong>Trash is empty</strong>Deleted expenses show up here for 30 days.</div>
+  </main>
+
+  <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+    <h3 id="confirmTitle">Are you sure?</h3>
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmOk">Delete</button>
+    </div>
+  </dialog>
+  <script src="js/trash.js"></script>
+</body>
+</html>
