@@ -1,6 +1,7 @@
 package com.expensetracker.repository.tenant;
 
 import com.expensetracker.entity.Expense;
+import com.expensetracker.entity.ExpenseType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,9 +32,9 @@ public class ExpenseQueryRepository {
         this.tenantMongoTemplate = tenantMongoTemplate;
     }
 
-    public Totals totalsBetween(LocalDate from, LocalDate toExclusive) {
+    public Totals totalsBetween(LocalDate from, LocalDate toExclusive, ExpenseType type) {
         Aggregation agg = Aggregation.newAggregation(
-                Aggregation.match(activeInRange(from, toExclusive)),
+                Aggregation.match(activeInRange(from, toExclusive, type)),
                 Aggregation.group().sum("amount").as("total").count().as("count"));
         Document result = tenantMongoTemplate.aggregate(agg, Expense.class, Document.class).getUniqueMappedResult();
         if (result == null) {
@@ -49,23 +50,43 @@ public class ExpenseQueryRepository {
     }
 
     /** Rows missing the flags (older data) count as active/not-deleted, hence "ne true" rather than "is false". */
-    private static Criteria activeInRange(LocalDate from, LocalDate toExclusive) {
-        return Criteria.where("expenseDate").gte(from).lt(toExclusive).and("trashed").ne(true).and("deleted").ne(true);
+    private static Criteria activeInRange(LocalDate from, LocalDate toExclusive, ExpenseType type) {
+        return new Criteria().andOperator(
+                Criteria.where("expenseDate").gte(from).lt(toExclusive),
+                Criteria.where("trashed").ne(true),
+                Criteria.where("deleted").ne(true),
+                typeCriteria(type));
     }
 
-    public List<Expense> findActiveInRange(LocalDate from, LocalDate toExclusive) {
-        return tenantMongoTemplate.find(new Query(activeInRange(from, toExclusive)).with(NEWEST_FIRST), Expense.class);
+    private static Criteria typeCriteria(ExpenseType type) {
+        if (type == ExpenseType.DAILY) {
+            return new Criteria().orOperator(
+                    Criteria.where("expenseType").is(ExpenseType.DAILY),
+                    Criteria.where("expenseType").exists(false));
+        }
+        return Criteria.where("expenseType").is(type);
+    }
+
+    public List<Expense> findActiveInRange(LocalDate from, LocalDate toExclusive, ExpenseType type) {
+        return tenantMongoTemplate.find(new Query(activeInRange(from, toExclusive, type)).with(NEWEST_FIRST), Expense.class);
     }
 
     /** Trashed, not yet permanently deleted, and still inside the retention window. */
-    public List<Expense> findTrashed(Instant notBefore) {
-        Criteria c = Criteria.where("trashed").is(true).and("deleted").ne(true).and("trashedAt").gt(notBefore);
+    public List<Expense> findTrashed(Instant notBefore, ExpenseType type) {
+        Criteria c = new Criteria().andOperator(
+                Criteria.where("trashed").is(true),
+                Criteria.where("deleted").ne(true),
+                Criteria.where("trashedAt").gt(notBefore),
+                typeCriteria(type));
         return tenantMongoTemplate.find(new Query(c).with(NEWEST_FIRST), Expense.class);
     }
 
     /** "Clear all": moves every active expense of the CURRENT tenant to Trash. Nothing is removed from MongoDB. */
-    public long trashAllActive(Instant now) {
-        Criteria c = Criteria.where("trashed").ne(true).and("deleted").ne(true);
+    public long trashAllActive(Instant now, ExpenseType type) {
+        Criteria c = new Criteria().andOperator(
+                Criteria.where("trashed").ne(true),
+                Criteria.where("deleted").ne(true),
+                typeCriteria(type));
         return tenantMongoTemplate.updateMulti(new Query(c),
                 new Update().set("trashed", true).set("trashedAt", now).set("updatedAt", now), Expense.class).getModifiedCount();
     }
