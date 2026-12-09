@@ -1,5 +1,6 @@
 package com.expensetracker.dto;
 
+import com.expensetracker.entity.ExpenseType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -14,5 +15,6 @@ public record ExpenseRequest(
         @NotNull(message = "Amount is required")
         @DecimalMin(value = "0.01", message = "Amount must be at least 0.01")
         @DecimalMax(value = "9999999999.99", message = "Amount is too large")
-        @Digits(integer = 10, fraction = 2, message = "Amount may have at most 2 decimal places") BigDecimal amount) {
+        @Digits(integer = 10, fraction = 2, message = "Amount may have at most 2 decimal places") BigDecimal amount,
+        ExpenseType expenseType) {
 }
