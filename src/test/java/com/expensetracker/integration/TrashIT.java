@@ -1,5 +1,6 @@
 package com.expensetracker.integration;
 
+import com.jayway.jsonpath.JsonPath;
 import com.expensetracker.service.TrashPurgeService;
 import com.expensetracker.support.AbstractIntegrationTest;
 import com.expensetracker.tenant.TenantContext;
@@ -29,6 +30,10 @@ class TrashIT extends AbstractIntegrationTest {
 
     private org.springframework.test.web.servlet.ResultActions trashList(Account a) throws Exception {
         return mvc.perform(get("/api/expenses/trash").header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions trashList(Account a, String query) throws Exception {
+        return mvc.perform(get("/api/expenses/trash" + query).header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()));
     }
 
     private org.springframework.test.web.servlet.ResultActions call(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder b, Account a) throws Exception {
@@ -150,5 +155,30 @@ class TrashIT extends AbstractIntegrationTest {
         trashList(a).andExpect(jsonPath("$.data.length()").value(2));
         call(post("/api/expenses/" + id + "/restore"), a).andExpect(status().isOk());
         summary(a).andExpect(jsonPath("$.data.totalTransactions").value(1));
+    }
+
+    @Test
+    void clearAllAndTrashAreScopedToExpenseType() throws Exception {
+        Account a = registerAndLogin("a");
+        String dailyId = createExpenseId(a, "Daily", "12.00");
+        String dietBody = mvc.perform(post("/api/expenses").header("Authorization", "Bearer " + a.token())
+                        .header("X-Tenant-ID", a.tenantId()).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Diet\",\"amount\":30.00,\"expenseType\":\"DIET\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String dietId = JsonPath.read(dietBody, "$.data.id");
+
+        call(delete("/api/expenses").param("type", "DIET"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trashedCount").value(1));
+        listExpenses(a.token(), a.tenantId(), "").andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(dailyId));
+        listExpenses(a.token(), a.tenantId(), "?type=DIET").andExpect(jsonPath("$.data.length()").value(0));
+        trashList(a).andExpect(jsonPath("$.data.length()").value(0));
+        trashList(a, "?type=DIET").andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(dietId));
+
+        call(post("/api/expenses/" + dietId + "/restore"), a).andExpect(status().isNotFound());
+        call(post("/api/expenses/" + dietId + "/restore").param("type", "DIET"), a).andExpect(status().isOk());
+        listExpenses(a.token(), a.tenantId(), "?type=DIET").andExpect(jsonPath("$.data.length()").value(1));
     }
 }

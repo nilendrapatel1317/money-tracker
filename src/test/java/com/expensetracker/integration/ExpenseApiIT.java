@@ -1,5 +1,6 @@
 package com.expensetracker.integration;
 
+import com.jayway.jsonpath.JsonPath;
 import com.expensetracker.support.AbstractIntegrationTest;
 import java.time.Clock;
 import java.time.Instant;
@@ -30,6 +31,7 @@ class ExpenseApiIT extends AbstractIntegrationTest {
                         .content("{\"description\":\"Office Lunch\",\"amount\":250.00,\"expenseDate\":\"2001-01-01\",\"createdBy\":\"hacker\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.expenseType").value("DAILY"))
                 .andExpect(jsonPath("$.data.expenseDate").value(LocalDate.now(clock).toString()))
                 .andExpect(jsonPath("$.data.amount").value(250.00));
         assertThat(rawExpenseCount(a.tenantId())).isEqualTo(1);
@@ -68,6 +70,36 @@ class ExpenseApiIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.totalAmount").value(40.00)).andExpect(jsonPath("$.data.totalTransactions").value(1));
         mvc.perform(get("/api/expenses/summary?month=2024-01").header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()))
                 .andExpect(jsonPath("$.data.totalAmount").value(0)).andExpect(jsonPath("$.data.totalTransactions").value(0));
+    }
+
+    @Test
+    void dailyAndDietExpensesHaveSeparateListsSummariesAndDetails() throws Exception {
+        Account a = registerAndLogin("a");
+        createExpenseId(a, "Daily meal", "12.00");
+        String dietBody = mvc.perform(post("/api/expenses").header("Authorization", "Bearer " + a.token())
+                        .header("X-Tenant-ID", a.tenantId()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Diet meal\",\"amount\":30.00,\"expenseType\":\"DIET\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.expenseType").value("DIET"))
+                .andReturn().getResponse().getContentAsString();
+        String dietId = JsonPath.read(dietBody, "$.data.id");
+
+        listExpenses(a.token(), a.tenantId(), "").andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].description").value("Daily meal"))
+                .andExpect(jsonPath("$.data[0].expenseType").value("DAILY"));
+        listExpenses(a.token(), a.tenantId(), "?type=DIET").andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].description").value("Diet meal"));
+        mvc.perform(get("/api/expenses/summary").header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()))
+                .andExpect(jsonPath("$.data.totalAmount").value(12.00))
+                .andExpect(jsonPath("$.data.totalTransactions").value(1));
+        mvc.perform(get("/api/expenses/summary?type=DIET").header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()))
+                .andExpect(jsonPath("$.data.totalAmount").value(30.00))
+                .andExpect(jsonPath("$.data.totalTransactions").value(1));
+        mvc.perform(get("/api/expenses/" + dietId).header("Authorization", "Bearer " + a.token()).header("X-Tenant-ID", a.tenantId()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/expenses/" + dietId + "?type=DIET").header("Authorization", "Bearer " + a.token())
+                        .header("X-Tenant-ID", a.tenantId()))
+                .andExpect(status().isOk());
     }
 
     private static void insertRaw(com.mongodb.client.MongoCollection<Document> c, String date, String amount, int seq) {
