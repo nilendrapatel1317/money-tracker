@@ -6,6 +6,7 @@ import com.expensetracker.dto.ExpenseResponse;
 import com.expensetracker.dto.ExpenseSummaryResponse;
 import com.expensetracker.dto.TrashedExpenseResponse;
 import com.expensetracker.entity.Expense;
+import com.expensetracker.entity.ExpenseType;
 import com.expensetracker.entity.Role;
 import com.expensetracker.exception.ApiException;
 import com.expensetracker.repository.tenant.ExpenseQueryRepository;
@@ -51,31 +52,32 @@ public class ExpenseService {
         // The date is ALWAYS today in the app time zone, regardless of which month the user is viewing.
         Expense expense = new Expense(request.description().trim(),
                 request.amount().setScale(2, RoundingMode.UNNECESSARY), LocalDate.now(clock), now, tenant.userId());
+        expense.setExpenseType(request.expenseType() == null ? ExpenseType.DAILY : request.expenseType());
         Expense saved = expenseRepository.save(expense);
         log.info("Expense created tenant={} id={}", tenant.tenantId(), saved.getId());
         return ExpenseResponse.from(saved);
     }
 
-    public List<ExpenseResponse> listForMonth(String month) {
+    public List<ExpenseResponse> listForMonth(String month, ExpenseType type) {
         YearMonth ym = MonthParser.parseOrCurrent(month, clock);
-        return queryRepository.findActiveInRange(ym.atDay(1), ym.plusMonths(1).atDay(1))
+        return queryRepository.findActiveInRange(ym.atDay(1), ym.plusMonths(1).atDay(1), type)
                 .stream().map(ExpenseResponse::from).toList();
     }
 
-    public ExpenseSummaryResponse summary(String month) {
+    public ExpenseSummaryResponse summary(String month, ExpenseType type) {
         YearMonth ym = MonthParser.parseOrCurrent(month, clock);
-        var totals = queryRepository.totalsBetween(ym.atDay(1), ym.plusMonths(1).atDay(1));
+        var totals = queryRepository.totalsBetween(ym.atDay(1), ym.plusMonths(1).atDay(1), type);
         return new ExpenseSummaryResponse(ym.toString(), totals.total(), totals.count());
     }
 
-    public ExpenseResponse get(String id) {
-        return ExpenseResponse.from(findActive(id));
+    public ExpenseResponse get(String id, ExpenseType type) {
+        return ExpenseResponse.from(findActive(id, type));
     }
 
     /** "Delete": move to Trash. */
-    public void moveToTrash(String id) {
+    public void moveToTrash(String id, ExpenseType type) {
         TenantInfo tenant = TenantContext.require();
-        Expense expense = findActive(id);
+        Expense expense = findActive(id, type);
         requireOwnerOrAdmin(tenant, expense);
         Instant now = clock.instant();
         expense.setTrashed(true);
@@ -85,15 +87,15 @@ public class ExpenseService {
         log.info("Expense trashed tenant={} id={}", tenant.tenantId(), id);
     }
 
-    public List<TrashedExpenseResponse> listTrash() {
+    public List<TrashedExpenseResponse> listTrash(ExpenseType type) {
         Instant now = clock.instant();
-        return queryRepository.findTrashed(now.minus(Duration.ofDays(TRASH_RETENTION_DAYS))).stream()
+        return queryRepository.findTrashed(now.minus(Duration.ofDays(TRASH_RETENTION_DAYS)), type).stream()
                 .map(e -> TrashedExpenseResponse.from(e, daysRemaining(e, now))).toList();
     }
 
-    public void restore(String id) {
+    public void restore(String id, ExpenseType type) {
         TenantInfo tenant = TenantContext.require();
-        Expense expense = findInTrash(id);
+        Expense expense = findInTrash(id, type);
         requireOwnerOrAdmin(tenant, expense);
         expense.setTrashed(false);
         expense.setTrashedAt(null);
@@ -103,9 +105,9 @@ public class ExpenseService {
     }
 
     /** Manual delete from Trash: isDeleted=true. The document stays in MongoDB but is invisible to the user. */
-    public void deleteFromTrash(String id) {
+    public void deleteFromTrash(String id, ExpenseType type) {
         TenantInfo tenant = TenantContext.require();
-        Expense expense = findInTrash(id);
+        Expense expense = findInTrash(id, type);
         requireOwnerOrAdmin(tenant, expense);
         Instant now = clock.instant();
         expense.setDeleted(true);
@@ -116,10 +118,11 @@ public class ExpenseService {
     }
 
     /** "Clear all": moves every active expense of this tenant to Trash. */
-    public ClearExpensesResponse clearAll() {
+    public ClearExpensesResponse clearAll(ExpenseType type) {
         TenantInfo tenant = TenantContext.require();
-        long moved = queryRepository.trashAllActive(clock.instant());
-        log.warn("All expenses moved to trash tenant={} by user={} count={}", tenant.tenantId(), tenant.userId(), moved);
+        long moved = queryRepository.trashAllActive(clock.instant(), type);
+        log.warn("All {} expenses moved to trash tenant={} by user={} count={}",
+                type, tenant.tenantId(), tenant.userId(), moved);
         return new ClearExpensesResponse(moved);
     }
 
@@ -135,15 +138,16 @@ public class ExpenseService {
     }
 
     /** A missing id, a trashed/deleted one, and an id from another tenant are all simply "not found". */
-    private Expense findActive(String id) {
-        return expenseRepository.findById(id).filter(e -> !e.isTrashed() && !e.isDeleted())
+    private Expense findActive(String id, ExpenseType type) {
+        return expenseRepository.findById(id).filter(e -> e.getExpenseType() == type && !e.isTrashed() && !e.isDeleted())
                 .orElseThrow(() -> ApiException.notFound("Expense not found."));
     }
 
-    private Expense findInTrash(String id) {
+    private Expense findInTrash(String id, ExpenseType type) {
         Instant cutoff = clock.instant().minus(Duration.ofDays(TRASH_RETENTION_DAYS));
         return expenseRepository.findById(id)
-                .filter(e -> e.isTrashed() && !e.isDeleted() && e.getTrashedAt() != null && e.getTrashedAt().isAfter(cutoff))
+                .filter(e -> e.getExpenseType() == type && e.isTrashed() && !e.isDeleted()
+                        && e.getTrashedAt() != null && e.getTrashedAt().isAfter(cutoff))
                 .orElseThrow(() -> ApiException.notFound("Expense not found in Trash."));
     }
 }
