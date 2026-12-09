@@ -4,10 +4,17 @@
 (() => {
   const rupee = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
   const $ = (id) => document.getElementById(id);
+  const requestedType = new URLSearchParams(window.location.search).get('type');
+  const pageType = requestedType === 'DIET' ? 'DIET' : 'DAILY';
+  const pageLabel = pageType === 'DIET' ? 'Diet' : 'Daily';
 
   const els = {
-    tenantName: $('tenantName'), today: $('todayLabel'), menu: $('headerMenu'), menuToggle: $('headerMenuToggle'),
+    tenantName: $('tenantName'), today: $('todayLabel'), pageTitle: $('pageTitle'),
+    menu: $('headerMenu'), menuToggle: $('headerMenuToggle'), dailyLink: $('dailyExpenseLink'),
+    dietLink: $('dietExpenseLink'), trashLink: $('trashLink'), dietToggle: $('dietExpenseToggle'),
+    addTitle: $('addTitle'),
     sumMonth: $('sumMonth'), sumTotal: $('sumTotal'),
+    totalToggle: $('toggleTotalVisibility'), totalVisibleIcon: $('totalVisibleIcon'), totalHiddenIcon: $('totalHiddenIcon'),
     form: $('expenseForm'), addBtn: $('addBtn'), month: $('monthPicker'), body: $('expenseBody'), table: $('expenseTable'),
     exportPdf: $('exportPdfBtn'),
     pdfReport: $('pdfReport'), pdfUserName: $('pdfUserName'), pdfTotal: $('pdfTotal'), pdfBody: $('pdfExpenseBody'),
@@ -20,10 +27,14 @@
   let loadSeq = 0;
   let currentExpenses = [];
   let currentSummary = null;
+  let isTotalHidden = false;
 
   function currentMonthValue() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function withPageType(path) {
+    return path + (path.includes('?') ? '&' : '?') + 'type=' + encodeURIComponent(pageType);
   }
   function monthLabel(ym) {
     const [y, m] = ym.split('-').map(Number);
@@ -56,6 +67,17 @@
   }
 
   function setLoading(on) { els.loader.hidden = !on; }
+
+  function renderTotal() {
+    els.sumTotal.textContent = isTotalHidden
+      ? '₹ ----.--'
+      : currentSummary ? rupee.format(currentSummary.totalAmount) : '–';
+    els.totalVisibleIcon.hidden = isTotalHidden;
+    els.totalHiddenIcon.hidden = !isTotalHidden;
+    const label = isTotalHidden ? 'Show monthly total' : 'Hide monthly total';
+    els.totalToggle.setAttribute('aria-label', label);
+    els.totalToggle.title = label;
+  }
 
   function render(expenses) {
     els.body.replaceChildren();
@@ -100,7 +122,7 @@
     setLoading(true);
     els.exportPdf.disabled = true;
     try {
-      const q = '?month=' + encodeURIComponent(month);
+      const q = '?type=' + encodeURIComponent(pageType) + '&month=' + encodeURIComponent(month);
       const [list, summary] = await Promise.all([
         Api.get('/api/expenses' + q, { tenant: true }),
         Api.get('/api/expenses/summary' + q, { tenant: true })
@@ -110,7 +132,7 @@
       currentSummary = summary.data;
       render(list.data);
       els.sumMonth.textContent = monthLabel(summary.data.month);
-      els.sumTotal.textContent = rupee.format(summary.data.totalAmount);
+      renderTotal();
       els.exportPdf.disabled = false;
     } catch (e) {
       handleError(e);
@@ -133,17 +155,21 @@
     const ok = await confirmAction({ title: 'Move to Trash?', text: '“' + e.description + '” (' + rupee.format(e.amount) + ') will be moved to Trash. You can restore it within 30 days.', okLabel: 'Move to Trash' });
     if (!ok) return;
     try {
-      await Api.del('/api/expenses/' + encodeURIComponent(e.id), { tenant: true });
+      await Api.del(withPageType('/api/expenses/' + encodeURIComponent(e.id)), { tenant: true });
       Toast.success('Moved to Trash');
       await load();
     } catch (err) { handleError(err); }
   }
 
   async function clearAll() {
-    const ok = await confirmAction({ title: 'Clear all expenses?', text: 'Every expense, across all months, will be moved to Trash. You can restore items within 30 days.', okLabel: 'Move all to Trash' });
+    const ok = await confirmAction({
+      title: 'Clear all ' + pageLabel.toLowerCase() + ' expenses?',
+      text: 'Every ' + pageLabel + ' expense, across all months, will be moved to Trash. You can restore items within 30 days.',
+      okLabel: 'Move all to Trash'
+    });
     if (!ok) return;
     try {
-      const res = await Api.del('/api/expenses', { tenant: true });
+      const res = await Api.del(withPageType('/api/expenses'), { tenant: true });
       Toast.success(res.data.trashedCount + ' expense(s) moved to Trash');
       await load();
     } catch (err) { handleError(err); }
@@ -161,7 +187,7 @@
     }
 
     els.pdfUserName.textContent = userName;
-    els.pdfTotal.textContent = 'Total expenses of ' + monthLabel(currentSummary.month) + ' : '
+    els.pdfTotal.textContent = 'Total ' + pageLabel.toLowerCase() + ' expenses of ' + monthLabel(currentSummary.month) + ' : '
       + rupee.format(currentSummary.totalAmount);
     els.pdfTableTotal.textContent = rupee.format(currentSummary.totalAmount);
     els.pdfBody.replaceChildren();
@@ -185,7 +211,7 @@
     }
 
     const previousTitle = document.title;
-    document.title = 'expenses-' + currentSummary.month;
+    document.title = pageLabel.toLowerCase() + '-expenses-' + currentSummary.month;
     els.pdfReport.setAttribute('aria-hidden', 'false');
     window.addEventListener('afterprint', () => {
       els.pdfReport.setAttribute('aria-hidden', 'true');
@@ -225,9 +251,16 @@
     els.addBtn.disabled = true;
     try {
       // No date is sent: the backend stamps today's date, even while a previous month is being viewed.
-      await Api.post('/api/expenses', { description, amount }, { tenant: true });
+      const expenseType = els.dietToggle.checked ? 'DIET' : 'DAILY';
+      await Api.post('/api/expenses', { description, amount, expenseType }, { tenant: true });
       els.form.reset();
-      Toast.success('Expense added');
+      els.dietToggle.checked = pageType === 'DIET';
+      if (expenseType === pageType) {
+        Toast.success(pageLabel + ' expense added');
+      } else {
+        const destination = expenseType === 'DIET' ? 'Diet' : 'Daily';
+        Toast.success('Added to ' + destination + ' Expenses. Switch views to see it.');
+      }
       if (els.month.value !== currentMonthValue()) Toast.show('Saved under today\'s date, in the current month.', 'info');
       await load();
     } catch (e) {
@@ -241,6 +274,10 @@
   els.month.addEventListener('change', () => {
     if (!els.month.value) els.month.value = currentMonthValue();
     load();
+  });
+  els.totalToggle.addEventListener('click', () => {
+    isTotalHidden = !isTotalHidden;
+    renderTotal();
   });
   function setMenuOpen(open) {
     els.menu.hidden = !open;
@@ -269,6 +306,15 @@
   });
 
   async function init() {
+    els.pageTitle.textContent = pageLabel + ' Expense';
+    els.addTitle.textContent = 'Add ' + pageLabel + ' expense';
+    els.addBtn.textContent = 'Add ' + pageLabel + ' Expense';
+    els.clearAll.title = 'Clear all ' + pageLabel.toLowerCase() + ' expenses';
+    els.clearAll.setAttribute('aria-label', els.clearAll.title);
+    els.dietToggle.checked = pageType === 'DIET';
+    (pageType === 'DIET' ? els.dietLink : els.dailyLink).setAttribute('aria-current', 'page');
+    els.trashLink.href = withPageType('trash.html');
+    document.title = pageLabel + ' Expense · Expense Tracker';
     els.today.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     els.month.value = currentMonthValue(); // current month by default
     if (!TenantStore.get()) { window.location.href = 'login.html'; return; }

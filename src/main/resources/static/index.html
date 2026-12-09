@@ -11,7 +11,7 @@
 <body data-page="dashboard">
   <header class="app-header">
     <div class="header-title-row">
-      <h1 class="brand">Expense Tracker</h1>
+      <h1 class="brand" id="pageTitle">Daily Expense</h1>
       <button type="button" class="btn btn-icon btn-ghost" id="headerMenuToggle" aria-label="More options"
         aria-expanded="false" aria-controls="headerMenu" title="More options">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -26,7 +26,13 @@
       <span id="todayLabel"></span>
     </div>
     <div class="header-menu" id="headerMenu" aria-label="Quick actions" hidden>
-      <a class="header-menu-item" href="trash.html" aria-label="Trash">
+      <a class="header-menu-item" id="dailyExpenseLink" href="index.html">
+        <span>Daily Expense</span>
+      </a>
+      <a class="header-menu-item" id="dietExpenseLink" href="index.html?type=DIET">
+        <span>Diet Expense</span>
+      </a>
+      <a class="header-menu-item" id="trashLink" href="trash.html" aria-label="Trash">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
         </svg>
@@ -53,11 +59,23 @@
       <div class="stat">
         <div class="stat-label">Total expenses of <span id="sumMonth">–</span></div>
         <div class="stat-value" id="sumTotal">–</div>
+        <button type="button" class="btn btn-icon btn-ghost summary-visibility" id="toggleTotalVisibility"
+          aria-label="Hide monthly total" title="Hide monthly total">
+          <svg id="totalVisibleIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg id="totalHiddenIcon" viewBox="0 0 24 24" aria-hidden="true" hidden>
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M3 3l18 18" />
+          </svg>
+        </button>
       </div>
     </section>
 
     <section class="card" aria-labelledby="addTitle">
-      <h2 id="addTitle">Add expense</h2>
+      <h2 id="addTitle">Add Daily expense</h2>
       <form id="expenseForm" novalidate>
         <div class="form-row">
           <div class="field">
@@ -70,6 +88,10 @@
             <input class="input" id="amount" name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required>
             <span class="field-error" data-error-for="amount"></span>
           </div>
+          <label class="category-toggle" for="dietExpenseToggle">
+            <input id="dietExpenseToggle" type="checkbox">
+            <span>Diet expense</span>
+          </label>
           <button class="btn btn-primary" type="submit" id="addBtn">Add Expense</button>
         </div>
       </form>

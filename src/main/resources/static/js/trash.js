@@ -6,6 +6,13 @@
   const $ = (id) => document.getElementById(id);
   const groupsEl = $('trashGroups'), emptyEl = $('emptyState'), loader = $('loader');
   const dlg = $('confirmDialog');
+  const requestedType = new URLSearchParams(window.location.search).get('type');
+  const expenseType = requestedType === 'DIET' ? 'DIET' : 'DAILY';
+  const categoryLabel = expenseType === 'DIET' ? 'Diet' : 'Daily';
+
+  function withExpenseType(path) {
+    return path + (path.includes('?') ? '&' : '?') + 'type=' + encodeURIComponent(expenseType);
+  }
 
   function monthLabel(iso) {
     const [y, m] = iso.split('-').map(Number);
@@ -108,13 +115,13 @@
   async function load() {
     loader.hidden = false;
     try {
-      render((await Api.get('/api/expenses/trash', { tenant: true })).data);
+      render((await Api.get(withExpenseType('/api/expenses/trash'), { tenant: true })).data);
     } catch (e) { handleError(e); } finally { loader.hidden = true; }
   }
 
   async function restoreItem(e) {
     try {
-      await Api.post('/api/expenses/' + encodeURIComponent(e.id) + '/restore', {}, { tenant: true });
+      await Api.post(withExpenseType('/api/expenses/' + encodeURIComponent(e.id) + '/restore'), {}, { tenant: true });
       Toast.success('Expense restored');
       await load();
     } catch (err) { handleError(err); }
@@ -124,13 +131,18 @@
     const ok = await confirmAction('Delete permanently?', '“' + e.description + '” (' + rupee.format(e.amount) + ') will be removed from Trash and can no longer be restored.');
     if (!ok) return;
     try {
-      await Api.del('/api/expenses/trash/' + encodeURIComponent(e.id), { tenant: true });
+      await Api.del(withExpenseType('/api/expenses/trash/' + encodeURIComponent(e.id)), { tenant: true });
       Toast.success('Expense deleted');
       await load();
     } catch (err) { handleError(err); }
   }
 
   $('themeToggle').addEventListener('click', Theme.toggle);
+  $('trashTitle').textContent = categoryLabel + ' Expense Trash';
+  $('backToExpenses').href = withExpenseType('index.html');
+  $('backToExpenses').title = 'Back to ' + categoryLabel.toLowerCase() + ' expenses';
+  $('backToExpenses').setAttribute('aria-label', 'Back to ' + categoryLabel.toLowerCase() + ' expenses');
+  document.title = categoryLabel + ' Expense Trash · Expense Tracker';
   $('logoutBtn').addEventListener('click', async () => {
     TenantStore.clear();
     try { await Api.post('/api/auth/logout', undefined, { redirectOn401: false }); } catch (e) { /* ignore */ }
