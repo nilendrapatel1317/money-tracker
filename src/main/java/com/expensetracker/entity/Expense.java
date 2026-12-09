@@ -19,6 +19,7 @@ public class Expense {
     private String id;
     private String description;
     private BigDecimal amount;
+    private ExpenseType expenseType = ExpenseType.DAILY;
     private LocalDate expenseDate;
     private Instant createdAt;
     private Instant updatedAt;
@@ -50,6 +51,8 @@ public class Expense {
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public ExpenseType getExpenseType() { return expenseType == null ? ExpenseType.DAILY : expenseType; }
+    public void setExpenseType(ExpenseType expenseType) { this.expenseType = expenseType; }
     public LocalDate getExpenseDate() { return expenseDate; }
     public void setExpenseDate(LocalDate expenseDate) { this.expenseDate = expenseDate; }
     public Instant getCreatedAt() { return createdAt; }
